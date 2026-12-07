@@ -9,11 +9,11 @@ services:
     env_file: .env
     environment:
       - PYTHONUNBUFFERED=1
+      # Nur die im Container abweichende Bindung. Alle fachlichen Werte
+      # (URL, Key, Timeout, Log-Level) kommen aus .env; sie hier erneut zu
+      # setzen wuerde einen dort abweichend eingetragenen Wert stillschweigend
+      # ueberschreiben.
       - HOST=0.0.0.0
-      - GWDG_API_URL=${GWDG_API_URL:-https://chat-ai.academiccloud.de/v1/documents/convert/file}
-      - GWDG_API_KEY=${GWDG_API_KEY}
-      - GWDG_TIMEOUT=${GWDG_TIMEOUT:-180}
-      - LOG_LEVEL=${LOG_LEVEL:-INFO}
     ports:
       # Nur Loopback: der Dienst hat keine eigene Authentifizierung.
       - "127.0.0.1:5001:5001"
