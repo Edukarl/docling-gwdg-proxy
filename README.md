@@ -1,130 +1,111 @@
-# Docling GWDG Proxy
+# docling-gwdg-proxy
 
-Proxy service that translates between Open WebUI's docling-serve API format and GWDG's docling API.
-
-## What It Does
-
-Open WebUI expects a docling-serve compatible API. GWDG provides a docling API with a different format. This proxy bridges the gap:
+Ein schlanker FastAPI-Proxy, der die docling-serve-kompatible Schnittstelle von **Open WebUI** auf die **GWDG-Docling-API** übersetzt — Open WebUI bleibt unverändert, die Dokumentkonvertierung passiert bei GWDG.
 
 ```
-Open WebUI → Proxy → GWDG Docling API
+Open WebUI  ──POST /v1/convert/file (multipart, Feld "files")──▶  Proxy (FastAPI)
+                                                                     │
+                                                    Bearer-Token     │
+                                                                     ▼
+                                                              GWDG Docling API
+                                                                     │
+Open WebUI  ◀──────────────── Markdown ◀────────────────────────────┘
 ```
 
-## Quick Start
+## Herkunft
 
-### Prerequisites
+Dieses Repository ist ein Fork innerhalb einer kurzen Kette:
 
-- Docker and Docker Compose
-- GWDG API key ([request here](https://kisski.gwdg.de/en/leistungen/2-02-llm-service))
+| Stufe | Repository |
+|---|---|
+| Original | [`scharc/docling-gwdg-proxy`](https://github.com/scharc/docling-gwdg-proxy) |
+| Umzug | `marc-schuetze/docling-gwdg-proxy` |
+| Dieser Fork | `Edukarl/docling-gwdg-proxy` |
 
-### Setup
+Der Proxy selbst stammt aus dem Original; die hier beschriebenen Korrekturen wurden in diesem Fork ergänzt. Bei Fragen zur ursprünglichen Intention ist das Original die maßgebliche Quelle.
 
-1. Clone the repository:
+## Was dieser Fork ändert
+
+Vier Fehler des Upstream, die den Proxy in der Praxis unbrauchbar machten:
+
+| Fehler | Auswirkung im Original | Korrektur im Fork |
+|---|---|---|
+| Falscher Env-Variablenname `GWDG_API_ KEY` | Der Key wurde nie gelesen; Anfragen gingen ohne bzw. mit leerem Token an GWDG und scheiterten an der Authentifizierung | Variable heißt `GWDG_API_KEY` |
+| Fehlendes `/file` in der Default-URL | Default zeigte auf den Basis-Convert-Endpunkt statt auf die Datei-Konvertierung; Uploads liefen ins Leere | Default-URL endet auf `.../convert/file` |
+| Falscher Antwortpfad `markdown` | Die Antwort von GWDG wurde nicht gefunden, der Proxy gab leere oder fehlerhafte Ergebnisse zurück | Korrekt wird `document.md_content` ausgelesen |
+| Falscher Multipart-Feldname `document` | Open WebUI sendet das Feld `files`; der Proxy fand keine Datei und wies Uploads ab | Der Proxy liest das Feld `files` |
+
+## Endpunkte
+
+| Methode & Pfad | Zweck |
+|---|---|
+| `POST /v1/convert/file` | Datei-Upload zur Konvertierung. Multipart-Feld: `files`. Optionale Formularfelder werden unverändert an die GWDG-API durchgereicht, sodass deren Parameter (z. B. Ausgabeformate und Konvertierungsoptionen) nutzbar bleiben. Antwort im docling-serve-Format, sodass Open WebUI sie direkt verarbeitet. |
+| `GET /health` | Health-Check des Proxys; HTTP 200 bei laufendem Dienst. |
+| `GET /` | Root-Endpunkt; einfache Antwort zur Identifikation des Dienstes. |
+
+Der Proxy hält keinen eigenen Zustand und speichert hochgeladene Dateien nicht dauerhaft: Die Datei wird je Anfrage an GWDG weitergegeben, das Ergebnis zurückübersetzt und ausgeliefert.
+
+## Installation
+
+Zwei Wege — primär der native Betrieb, Docker als Alternative.
+
+### Nativ in einem Debian-LXC (primärer Weg dieses Forks)
+
+Betrieben wird der Proxy in einem Debian-LXC mit Python 3.13.5: eigenes `venv`, Start über eine systemd-Unit, Bindung ausschließlich an `127.0.0.1:5001`. Ablauf in Kurzform: Repository klonen, virtuelles Environment mit Python 3.13.5 anlegen und aktivieren, die im Projekt hinterlegten Abhängigkeiten installieren, `.env` bzw. systemd-`Environment=`-Werte setzen, systemd-Unit aktivieren und starten.
+
+Die vollständigen Befehle, der Aufbau der systemd-Unit und Hinweise zum Update stehen in **[`deploy/README.md`](deploy/README.md)** — dort ist der native Betrieb im Detail dokumentiert; hier wird das nicht doppelt geführt.
+
+### Docker Compose (Alternative)
+
 ```bash
-git clone https://github.com/yourusername/docling-gwdg-proxy.git
-cd docling-gwdg-proxy
-```
-
-2. Create `.env` file:
-```bash
-cp .env.example .env
-# Edit .env and add your GWDG_API_KEY
-```
-
-3. Start the service:
-```bash
+cp sample.env .env
+# GWDG_API_KEY in .env eintragen
 docker compose up -d
 ```
 
-4. Test:
-```bash
-curl http://localhost:5001/health
-```
+Die Portfreigabe muss auf die Loopback-Adresse zeigen: `127.0.0.1:5001:5001` statt `5001:5001`. Der Proxy hat keine eigene Authentifizierung — eine Bindung an `0.0.0.0` würde den GWDG-Key und das Kontingent für alle im Netz erreichbar machen.
 
-## Configuration
+## Konfiguration
 
-### Environment Variables
+Konfiguration erfolgt ausschließlich über Umgebungsvariablen.
 
-- `GWDG_API_KEY` (required): Your GWDG API key
-- `GWDG_API_URL` (optional): GWDG API endpoint (default: https://chat-ai.academiccloud.de/v1/documents/convert)
+| Variable | Pflicht | Default | Bedeutung |
+|---|---|---|---|
+| `GWDG_API_KEY` | ja | — | Bearer-Token für die GWDG-API. Ohne gültigen Key schlagen alle Konvertierungen fehl. |
+| `GWDG_API_URL` | nein | `https://chat-ai.academiccloud.de/v1/documents/convert/file` | Ziel-Endpunkt der Datei-Konvertierung. Der Default enthält `/file`; ein eigener Wert muss ebenfalls auf den Datei-Endpunkt zeigen. |
+| `GWDG_TIMEOUT` | nein | `180` | Timeout in Sekunden für den Aufruf der GWDG-API. |
+| `LOG_LEVEL` | nein | `INFO` | Log-Level des Proxys (z. B. `DEBUG`, `INFO`, `WARNING`). |
 
-### Open WebUI Integration
+## Anbindung an Open WebUI
 
-In Open WebUI settings:
-1. Go to Settings → Documents
-2. Set Docling URL: `http://docling-proxy:5001` (or your host:port)
-3. Save
+Open WebUI spricht den Proxy wie einen docling-serve-Dienst an. Zwei Einstellungen sind nötig, egal ob über Umgebungsvariablen oder über die Oberfläche:
 
-## API Endpoints
+- **Docling-URL** auf den Proxy zeigen lassen, inklusive Pfad: `http://127.0.0.1:5001/v1/convert/file`.
+- **`DOCLING_API_KEY` leer lassen.** Der Proxy erwartet keine Authentifizierung; ein gesetzter Wert wird als Bearer-Token mitgeschickt und kann die Anfrage scheitern lassen. Der eigentliche GWDG-Key gehört ausschließlich in die Konfiguration des Proxys, nicht in Open WebUI.
 
-### `POST /v1/convert/file`
+In der Oberfläche liegen die Einstellungen im Admin-Bereich unter Einstellungen → Dokumente (Docling); alternativ per Env-Variablen beim Start von Open WebUI. Der Proxy muss aus Sicht von Open WebUI erreichbar sein — bei getrennten Containern ist `127.0.0.1` die falsche Adresse, dann ist die Host-IP bzw. der Dienstname des LXC zu verwenden (siehe Grenzen und Risiken).
 
-Converts documents from Open WebUI format to GWDG format.
+## Grenzen und Risiken
 
-**Request:**
-- Multipart form data with file upload
-- Field name: `files`
+- **Datenabfluss an GWDG.** Jedes konvertierte Dokument wird vollständig an einen externen Dienst übertragen. Der Proxy filtert nichts und hat keinen lokalen Modus. Für vertrauliche oder personenbezogene Dokumente ist vorab zu klären, ob eine Übertragung an GWDG zulässig ist.
+- **Kontingentverbrauch.** Die Konvertierungen laufen auf das GWDG-Konto, dessen Key eingetragen ist. Jede Anfrage aus Open WebUI verbraucht dieses Kontingent; ein ausgeschöpftes Kontingent äußert sich als Fehler in Open WebUI, nicht als Hinweis des Proxys.
+- **Keine Authentifizierung am Proxy.** Wer den Port erreicht, kann konvertieren — auf Kosten des hinterlegten Keys. Deshalb ist die Bindung an `127.0.0.1` zwingend; eine Freigabe ins Netz ist nur mit vorgelagertem Auth-Proxy vertretbar.
+- **Timeout-Asymmetrie.** Der Proxy wartet bis `GWDG_TIMEOUT` (Default 180 s) auf GWDG. Hat der Client — also Open WebUI — ein kürzeres Timeout, bricht er die Anfrage früher ab, während der Proxy weiter auf GWDG wartet. Das Ergebnis ist ein Fehler im Client bei erfolgreicher Konvertierung, plus unnötiger Kontingentverbrauch. Das Client-Timeout sollte daher mindestens so hoch sein wie `GWDG_TIMEOUT`.
+- **Kein lokaler Fallback.** Ist die GWDG-API nicht erreichbar oder der Key ungültig, schlägt die Konvertierung fehl; der Proxy fällt nicht auf eine lokale Docling-Instanz zurück. Für den Betrieb ohne externe Abhängigkeit ist docling-serve lokal die passendere Wahl.
 
-**Response:**
-```json
-{
-  "document": {
-    "md_content": "# Converted markdown content...",
-    "json_content": {},
-    "html_content": "",
-    "text_content": "",
-    "doctags_content": ""
-  },
-  "status": "success",
-  "processing_time": 0.0,
-  "errors": []
-}
-```
+## Lizenz
 
-### `GET /health`
+Die Lizenzangaben widersprechen sich und sind nicht aufgelöst:
 
-Health check endpoint.
+- Der **Dateikopf** der Quelldateien nennt eine **BSD-artige** Lizenz.
+- Die **GitHub-Angabe** des Repositories lautet **BSD-2-Clause**.
+- Die **alte README** nannte **MIT**.
 
-### `GET /`
-
-Service status and configuration info.
-
-## Development
-
-Run locally without Docker:
-
-```bash
-cd app
-python -m venv venv
-source venv/bin/activate  # or `venv\Scripts\activate` on Windows
-pip install -r ../requirements.txt
-export GWDG_API_KEY=your_key_here
-python proxy.py
-```
-
-## Architecture
-
-The proxy:
-1. Receives multipart file upload from Open WebUI
-2. Extracts file content and metadata
-3. Forwards file to GWDG API with Bearer authentication
-4. Receives markdown response from GWDG
-5. Transforms to docling-serve compatible format
-6. Returns to Open WebUI
-
-## Requirements
-
-- Python 3.12+
-- FastAPI
-- httpx
-- See `requirements.txt` for full list
-
-## License
-
-MIT
+Für diesen Fork gilt die **BSD-2-Clause**-Angabe des Repositories. Der Widerspruch stammt aus dem Upstream und ist dort zu klären; bis dahin sollten Weiterverwender die BSD-2-Clause-Bedingungen zugrunde legen.
 
 ## Credits
 
-- [Docling](https://github.com/docling-project/docling) by IBM Research
-- [GWDG](https://gwdg.de) for hosting the docling service
-- [Open WebUI](https://github.com/open-webui/open-webui)
+- **Docling** — IBM Research, die Konvertierungs-Engine hinter der API.
+- **GWDG** — Gesellschaft für wissenschaftliche Datenverarbeitung mbH Göttingen, Betrieb der genutzten Docling-API.
+- **Open WebUI** — Client, dessen docling-serve-kompatible Schnittstelle dieses Projekt bedient.
+- **Marc Schütze** — Autor des Upstream, von dem dieser Fork abstammt.
