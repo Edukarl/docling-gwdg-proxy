@@ -122,10 +122,12 @@ wäre reiner Overhead.
 
 ## Lizenz
 
-Die Angaben widersprechen sich und sind nicht aufgelöst: Der **Dateikopf** nennt
-eine BSD-artige Lizenz, die **GitHub-Angabe** lautet BSD-2-Clause, die alte
-**README** nannte MIT. Für diesen Fork gilt BSD-2-Clause; die Klärung ist eine
-Upstream-Aufgabe.
+BSD-2-Clause, wie in der Datei [`LICENSE`](LICENSE) hinterlegt und im Dateikopf
+der Quelldateien wiedergegeben. Die frühere README nannte MIT; das war falsch
+und ist hier korrigiert. Die GitHub-Angabe des Repositories (BSD-2-Clause)
+stimmt mit der `LICENSE`-Datei überein.
+
+Copyright (c) 2025, Marc Schütze / ZKM | Karlsruhe.
 
 ## Credits
 
