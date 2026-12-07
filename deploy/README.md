@@ -18,9 +18,9 @@ Open WebUI auf Port 8080. Port 5001 bleibt für den Proxy.
 ## Installation
 
 ```bash
-# 1. Repository nach /opt klonen (Branch mit den Patches)
-git clone --branch fix/lxc108-native \
-  https://github.com/Edukarl/docling-gwdg-proxy.git /opt/docling-gwdg-proxy
+# 1. Repository nach /opt klonen (Default-Branch enthaelt die Patches nach Merge;
+#    vor dem Merge stattdessen --branch fix/lxc108-native angeben)
+git clone https://github.com/Edukarl/docling-gwdg-proxy.git /opt/docling-gwdg-proxy
 
 # 2. Systemnutzer ohne Login-Shell
 useradd --system --home /opt/docling-gwdg-proxy \
