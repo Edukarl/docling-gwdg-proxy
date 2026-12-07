@@ -26,22 +26,26 @@ git clone https://github.com/Edukarl/docling-gwdg-proxy.git /opt/docling-gwdg-pr
 useradd --system --home /opt/docling-gwdg-proxy \
   --shell /usr/sbin/nologin docling
 
-# 3. venv mit Python 3.13.5
+# 3. Besitz uebergeben - VOR dem venv. Sonst schlaegt Schritt 4 als Nutzer
+#    docling mit "Permission denied" fehl, weil das Klonverzeichnis root gehoert.
+chown -R docling:docling /opt/docling-gwdg-proxy
+
+# 4. venv mit Python 3.13.5
 sudo -u docling python3.13 -m venv /opt/docling-gwdg-proxy/venv
 
-# 4. Abhaengigkeiten
+# 5. Abhaengigkeiten
 sudo -u docling /opt/docling-gwdg-proxy/venv/bin/pip install \
   --upgrade pip -r /opt/docling-gwdg-proxy/requirements.txt
 
-# 5. Konfiguration
+# 6. Konfiguration
 sudo -u docling cp /opt/docling-gwdg-proxy/sample.env /opt/docling-gwdg-proxy/.env
 # Key eintragen (nicht in die Shell-History schreiben):
 sudo -u docling sed -i 's|^GWDG_API_KEY=.*|GWDG_API_KEY=<key>|' \
   /opt/docling-gwdg-proxy/.env
 
-# 6. Rechte
+# 7. Rechte auf die Konfiguration
 chmod 600 /opt/docling-gwdg-proxy/.env
-chown -R docling:docling /opt/docling-gwdg-proxy
+chown docling:docling /opt/docling-gwdg-proxy/.env
 ```
 
 ## Dienst aktivieren
