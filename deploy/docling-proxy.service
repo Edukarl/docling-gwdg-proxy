@@ -24,8 +24,10 @@ PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
 ReadWritePaths=/opt/docling-gwdg-proxy
+ProtectKernelLogs=yes
+# Nur IPv4/IPv6-Sockets - keine Unix-Socket-Ausbrueche zur Laufzeit.
 RestrictAddressFamilies=AF_INET AF_INET6
-# Ausgehend nur HTTPS/DNS - keine eingehenden Sockets ausser der Loopback-Bindung.
+# Keine Geraetedateien, keine Kernel-Parameter, kein Control-Group-Zugriff.
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
