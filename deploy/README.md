@@ -64,6 +64,16 @@ Typische Ursachen: fehlender Key (Zeile `GWDG_API_KEY not set`), falsche
 Rechte auf `.env` (Dienstnutzer kann Datei nicht lesen), Port belegt
 (`address already in use`).
 
+Meldet das Journal `httpx.RequestError` mit `Temporary failure in name
+resolution`, blockiert `RestrictAddressFamilies` die Namensauflösung. Ursache
+ist dann ein Resolver, der über `systemd-resolved` per Unix-Socket arbeitet.
+In diesem Fall die Zeile in der Unit ergänzen — und nur dann, weil jede
+zusätzliche Adressfamilie die Härtung abschwächt:
+
+```
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+```
+
 ## Verifikation in Stufen
 
 Jede Stufe prüft genau eine Schicht. Erst weiterschalten, wenn die vorige grün ist.
