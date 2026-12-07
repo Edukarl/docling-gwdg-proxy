@@ -112,9 +112,13 @@ Ingestion, alter Text in der Vektor-Datenbank bleibt unverändert.
 
 ## Updates
 
+Alle Schritte als Nutzer `docling` ausführen. Root würde an Git scheitern
+(`detected dubious ownership in repository`), weil `/opt/docling-gwdg-proxy`
+dem Dienstnutzer gehört.
+
 ```bash
 cd /opt/docling-gwdg-proxy
-git pull --rebase
+sudo -u docling git pull --rebase
 sudo -u docling venv/bin/pip install -r requirements.txt
 systemctl restart docling-proxy
 ```
