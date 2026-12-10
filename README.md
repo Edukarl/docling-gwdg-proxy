@@ -41,9 +41,29 @@ Multipart-Feld heißt bereits dort `files` — die Implementierung wich davon ab
 |---|---|
 | `POST /v1/convert/file` | Datei-Upload zur Konvertierung. Multipart-Feld `files`; optionale Formularfelder werden nur bei gesetztem Wert an GWDG durchgereicht. Antwort im docling-serve-Format. |
 | `GET /health` | Liveness-Check, unabhängig von der GWDG-API. |
+| `POST /v1/convert/file/async` | Nimmt den Auftrag an, antwortet sofort mit `task_id` und `task_status: pending`. |
+| `GET /v1/status/poll/{task_id}` | Status des Auftrags: `pending`, `started`, `success` oder `failure`. |
+| `GET /v1/result/{task_id}` | Ergebnis im docling-serve-Format; `409`, solange der Auftrag läuft. |
 | `GET /` | Selbstauskunft: Version, `gwdg_configured`, `upstream`. |
 
-Der Proxy ist zustandslos und speichert keine Dateien dauerhaft.
+### Zwei Schnittstellen, ein Weg nach GWDG
+
+Aktuelle Open-WebUI-Versionen nutzen den asynchronen Pfad: `POST /v1/convert/file/async`,
+dann wiederholt `GET /v1/status/poll/{task_id}`, zuletzt `GET /v1/result/{task_id}`
+(Abfrageintervall zwei Sekunden). Ältere Versionen rufen nur `POST /v1/convert/file`
+auf. Beide Pfade enden in derselben Funktion `_forward_to_gwdg`; GWDG selbst kennt
+nur den synchronen Aufruf.
+
+Der Auftragsstatus liegt in der Prozessvariable `JOBS` — bewusst ohne externe
+Ablage. Konsequenzen:
+
+| Eigenschaft | Folge |
+|---|---|
+| prozesslokal | mehrere Worker teilen keinen Status, deshalb `--workers 1` |
+| flüchtig | ein Neustart beendet laufende Aufträge ohne Ergebnis |
+| speicherbegrenzt | Einträge werden nach `GWDG_JOB_TTL` verworfen |
+
+Der synchrone Endpunkt bleibt unverändert und speichert nichts dauerhaft.
 
 ## Installation
 
