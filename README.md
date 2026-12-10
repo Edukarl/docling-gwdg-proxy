@@ -127,6 +127,7 @@ Nach dem Umschalten müssen bereits ingestierte Dokumente neu hochgeladen werden
 - **Kontingent:** Jede Anfrage aus Open WebUI verbraucht das SAIA-Kontingent des hinterlegten Keys. Ein erschöpftes Kontingent zeigt sich als Fehler in Open WebUI, nicht als Hinweis des Proxys.
 - **Keine Authentifizierung:** Wer Port 5001 erreicht, kann konvertieren — auf Kosten des Keys. Loopback-Bindung ist zwingend, eine Netzbindung nur mit vorgelagertem Auth-Proxy vertretbar.
 - **Timeout-Asymmetrie:** Der Proxy wartet bis `GWDG_TIMEOUT`. Bricht Open WebUI früher ab, läuft die Konvertierung weiter und verbraucht Kontingent, während der Client einen Fehler anzeigt.
+- **Auftragsstatus nur im Speicher:** Bei einem Neustart des Proxys verlieren laufende Aufträge ihren Status; Open WebUI erhält dann 404 und zeigt einen Fehler. Mehrere Worker sind nicht unterstützt.
 - **Kein Fallback:** Ohne Erreichbarkeit von GWDG schlägt jeder Datei-Upload fehl. Für netzunabhängigen Betrieb ist eine lokale docling-serve-Instanz die passendere Wahl.
 - **Timeout bei großen Dateien:** OCR auf Scans und Formel-/Code-Anreicherung skalieren mit der Seitenzahl; bis zu mehrere Minuten sind dokumentiert.
 
