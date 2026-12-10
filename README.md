@@ -34,6 +34,7 @@ Multipart-Feld heißt bereits dort `files` — die Implementierung wich davon ab
 | `response_type=markdown` als Query-Parameter | Bei GWDG undokumentiert, wirkungslos | entfernt |
 | Timeouts, Logging | 180 s hartcodiert, `print` statt Log | `GWDG_TIMEOUT`, `LOG_LEVEL`, Logging auf stderr |
 | Fehlerdetails | nur Statuscode im Log | Statuscode plus Response-Body-Auszug, Netzwerkfehler als 502 |
+| Nur synchroner Endpunkt | aktuelle Open-WebUI-Versionen rufen `/async` und danach `/status/poll` sowie `/result`; Fehlerbild `Error calling Docling API: Not Found` | asynchrone Endpunkte ergänzt, beide Pfade nutzen `_forward_to_gwdg` |
 
 ## Endpunkte
 
