@@ -34,6 +34,7 @@ Multipart-Feld heißt bereits dort `files` — die Implementierung wich davon ab
 | `response_type=markdown` als Query-Parameter | Bei GWDG undokumentiert, wirkungslos | entfernt |
 | Timeouts, Logging | 180 s hartcodiert, `print` statt Log | `GWDG_TIMEOUT`, `LOG_LEVEL`, Logging auf stderr |
 | Fehlerdetails | nur Statuscode im Log | Statuscode plus Response-Body-Auszug, Netzwerkfehler als 502 |
+| Nur synchroner Endpunkt | aktuelle Open-WebUI-Versionen rufen `/async` und danach `/status/poll` sowie `/result`; Fehlerbild `Error calling Docling API: Not Found` | asynchrone Endpunkte ergänzt, beide Pfade nutzen `_forward_to_gwdg` |
 
 ## Endpunkte
 
@@ -41,9 +42,29 @@ Multipart-Feld heißt bereits dort `files` — die Implementierung wich davon ab
 |---|---|
 | `POST /v1/convert/file` | Datei-Upload zur Konvertierung. Multipart-Feld `files`; optionale Formularfelder werden nur bei gesetztem Wert an GWDG durchgereicht. Antwort im docling-serve-Format. |
 | `GET /health` | Liveness-Check, unabhängig von der GWDG-API. |
+| `POST /v1/convert/file/async` | Nimmt den Auftrag an, antwortet sofort mit `task_id` und `task_status: pending`. |
+| `GET /v1/status/poll/{task_id}` | Status des Auftrags: `pending`, `started`, `success` oder `failure`. |
+| `GET /v1/result/{task_id}` | Ergebnis im docling-serve-Format; `409`, solange der Auftrag läuft. |
 | `GET /` | Selbstauskunft: Version, `gwdg_configured`, `upstream`. |
 
-Der Proxy ist zustandslos und speichert keine Dateien dauerhaft.
+### Zwei Schnittstellen, ein Weg nach GWDG
+
+Aktuelle Open-WebUI-Versionen nutzen den asynchronen Pfad: `POST /v1/convert/file/async`,
+dann wiederholt `GET /v1/status/poll/{task_id}`, zuletzt `GET /v1/result/{task_id}`
+(Abfrageintervall zwei Sekunden). Ältere Versionen rufen nur `POST /v1/convert/file`
+auf. Beide Pfade enden in derselben Funktion `_forward_to_gwdg`; GWDG selbst kennt
+nur den synchronen Aufruf.
+
+Der Auftragsstatus liegt in der Prozessvariable `JOBS` — bewusst ohne externe
+Ablage. Konsequenzen:
+
+| Eigenschaft | Folge |
+|---|---|
+| prozesslokal | mehrere Worker teilen keinen Status, deshalb `--workers 1` |
+| flüchtig | ein Neustart beendet laufende Aufträge ohne Ergebnis |
+| speicherbegrenzt | Einträge werden nach `GWDG_JOB_TTL` verworfen |
+
+Der synchrone Endpunkt bleibt unverändert und speichert nichts dauerhaft.
 
 ## Installation
 
@@ -79,6 +100,7 @@ für jeden im erreichbaren Netz nutzbar.
 | `GWDG_API_KEY` | ja | — | Bearer-Token für die GWDG-API. Ohne Key antwortet der Proxy mit 500. |
 | `GWDG_API_URL` | nein | `https://chat-ai.academiccloud.de/v1/documents/convert/file` | Ziel-Endpunkt. Ein eigener Wert muss auf den `/file`-Pfad zeigen. |
 | `GWDG_TIMEOUT` | nein | `180` | Timeout in Sekunden für den GWDG-Aufruf. Ungültige Werte fallen auf den Default zurück. |
+| `GWDG_JOB_TTL` | nein | `1800` | Aufbewahrung abgeschlossener Aufträge in Sekunden, danach wird der Status verworfen. |
 | `LOG_LEVEL` | nein | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 | `HOST` / `PORT` | nein | `127.0.0.1` / `5001` | Nur für den Direktstart (`python proxy.py`); im Compose-Betrieb auf `0.0.0.0` gesetzt. |
 
@@ -105,6 +127,7 @@ Nach dem Umschalten müssen bereits ingestierte Dokumente neu hochgeladen werden
 - **Kontingent:** Jede Anfrage aus Open WebUI verbraucht das SAIA-Kontingent des hinterlegten Keys. Ein erschöpftes Kontingent zeigt sich als Fehler in Open WebUI, nicht als Hinweis des Proxys.
 - **Keine Authentifizierung:** Wer Port 5001 erreicht, kann konvertieren — auf Kosten des Keys. Loopback-Bindung ist zwingend, eine Netzbindung nur mit vorgelagertem Auth-Proxy vertretbar.
 - **Timeout-Asymmetrie:** Der Proxy wartet bis `GWDG_TIMEOUT`. Bricht Open WebUI früher ab, läuft die Konvertierung weiter und verbraucht Kontingent, während der Client einen Fehler anzeigt.
+- **Auftragsstatus nur im Speicher:** Bei einem Neustart des Proxys verlieren laufende Aufträge ihren Status; Open WebUI erhält dann 404 und zeigt einen Fehler. Mehrere Worker sind nicht unterstützt.
 - **Kein Fallback:** Ohne Erreichbarkeit von GWDG schlägt jeder Datei-Upload fehl. Für netzunabhängigen Betrieb ist eine lokale docling-serve-Instanz die passendere Wahl.
 - **Timeout bei großen Dateien:** OCR auf Scans und Formel-/Code-Anreicherung skalieren mit der Seitenzahl; bis zu mehrere Minuten sind dokumentiert.
 
