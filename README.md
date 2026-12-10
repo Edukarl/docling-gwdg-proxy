@@ -99,6 +99,7 @@ für jeden im erreichbaren Netz nutzbar.
 | `GWDG_API_KEY` | ja | — | Bearer-Token für die GWDG-API. Ohne Key antwortet der Proxy mit 500. |
 | `GWDG_API_URL` | nein | `https://chat-ai.academiccloud.de/v1/documents/convert/file` | Ziel-Endpunkt. Ein eigener Wert muss auf den `/file`-Pfad zeigen. |
 | `GWDG_TIMEOUT` | nein | `180` | Timeout in Sekunden für den GWDG-Aufruf. Ungültige Werte fallen auf den Default zurück. |
+| `GWDG_JOB_TTL` | nein | `1800` | Aufbewahrung abgeschlossener Aufträge in Sekunden, danach wird der Status verworfen. |
 | `LOG_LEVEL` | nein | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 | `HOST` / `PORT` | nein | `127.0.0.1` / `5001` | Nur für den Direktstart (`python proxy.py`); im Compose-Betrieb auf `0.0.0.0` gesetzt. |
 
